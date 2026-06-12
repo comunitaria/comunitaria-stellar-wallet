@@ -36,6 +36,30 @@ export class StellarService {
 
   //----------------------------------------------------------------------------------------
 
+  // Reconstruye la wallet a partir de un secreto recuperado del keystore.
+  // No genera una clave nueva: usa exactamente la misma cuenta de siempre.
+  public restaurarCuenta(secreto:string):boolean {
+    //Codigos 20-29
+    try{
+      const pareja = StellarSdk.Keypair.fromSecret(secreto);
+      if ((!this.estado.usuario.monedero.cuenta)||(!this.estado.usuario.monedero.cuenta.privada)){
+        this.estado.usuario.monedero.cuenta={} as Cuenta;
+      }
+      this.estado.usuario.monedero.cuenta.publica = pareja.publicKey();
+      this.estado.usuario.monedero.cuenta.privada = pareja.secret();
+      this.estado.usuario.monedero.cuenta.estado='local';
+      return true;
+    }
+    catch(error:any){
+      if (error.modulo)
+          throw  error;
+      else
+        throw {codigo: 21,  modulo:'stellar', mensaje:JSON.stringify(error, Object.getOwnPropertyNames(error))};
+    }
+  }
+
+  //----------------------------------------------------------------------------------------
+
   async miSaldo():Promise<void> {
     //Codigos 10-19
     try{
@@ -103,6 +127,13 @@ export class StellarService {
     //Codigos 1-9
     let hayError: boolean = false;
 
+    console.log('🔄 [STELLAR] Iniciando transferencia de cripto:', {
+      destino: cobradora,
+      cantidad: numCriptos,
+      mensajeOriginal: mensaje,
+      mensajeLength: mensaje ? mensaje.length : 0
+    });
+
     var cargar = numCriptos;
 
     var parejaPagador = StellarSdk.Keypair.fromSecret(this.estado.usuario.monedero.cuenta.privada!);
@@ -113,8 +144,9 @@ export class StellarService {
 
       var transaccionDePago: any;
       var cuentaPagadora=await servidor.loadAccount(parejaPagador.publicKey());
-      console.log('Cuenta pagadora accesible. Balances', cuentaPagadora.balances)
-          //Inicio la transacción como genérica
+      console.log('Cuenta pagadora accesible. Balances', JSON.stringify(cuentaPagadora.balances));
+      
+      //Inicio la transacción como genérica
       transaccionDePago = new StellarSdk.TransactionBuilder(cuentaPagadora, {
             fee: StellarSdk.BASE_FEE,
             networkPassphrase: (this.estado.usuario.monedero.red=='testnet'?StellarSdk.Networks.TESTNET:StellarSdk.Networks.PUBLIC),
@@ -124,35 +156,62 @@ export class StellarService {
             destination: cobradora,
             asset: criptomoneda,
             amount: cargar.toFixed(7),
-          }))
-            // A memo allows you to add your own metadata to a transaction. It's
-            // optional and does not affect how  treats the transaction.
-            .addMemo(StellarSdk.Memo.text(mensaje.substring(0,28)))
+          }));
+            
+        // Prepare memo text safely
+        let memoText = '';
+        if (mensaje && typeof mensaje === 'string') {
+          // Remove special characters and ensure ASCII only
+          memoText = mensaje
+            .replace(/[^\x20-\x7E]/g, '') // Remove non-ASCII characters
+            .trim()
+            .substring(0, 28); // Stellar memo text limit is 28 bytes
+        }
+        
+        console.log('💬 [STELLAR] Memo preparado:', {
+          original: mensaje,
+          procesado: memoText,
+          length: memoText.length
+        });
+        
+        // Only add memo if we have valid text
+        if (memoText.length > 0) {
+          transaccionDePago = transaccionDePago.addMemo(StellarSdk.Memo.text(memoText));
+        }
+        
+        transaccionDePago = transaccionDePago
             .setTimeout(180)
             .build();
-          //La firmamos
+            
+        console.log('📝 [STELLAR] Transacción construida, firmando...');
+        //La firmamos
         await transaccionDePago.sign(parejaPagador);
-      var respuesta= await servidor.submitTransaction(transaccionDePago);
-          //Si llega aquí, es que tiene exito, pero confirmo
-      if (respuesta.successful) {
+        
+        console.log('📡 [STELLAR] Enviando transacción al servidor...');
+        var respuesta= await servidor.submitTransaction(transaccionDePago);
+        
+        console.log('✅ [STELLAR] Respuesta del servidor:', respuesta);
+        //Si llega aquí, es que tiene exito, pero confirmo
+        if (respuesta.successful) {
+            console.log('✅ [STELLAR] Transferencia exitosa!');
             return true;
-      }
-      else {
-            console.log('No confirmado', respuesta);
+        }
+        else {
+            console.log('❌ [STELLAR] Transferencia no confirmada:', respuesta);
             throw {codigo:1, modulo:'stellar', mensaje:'No confirmado '+JSON.stringify(respuesta)};
-          }
+        }
     }
     catch (e) {
       hayError = true;
-      console.error("ERROR transfiriendo cripto:", e);
-      throw {codigo:2,  modulo:'stellar', mensaje:JSON.stringify(e)};
-  
+      console.error("❌ [STELLAR] ERROR transfiriendo cripto:", {
+        error: e,
+        errorString: JSON.stringify(e, Object.getOwnPropertyNames(e)),
+        message: e instanceof Error ? e.message : 'Unknown error',
+        stack: e instanceof Error ? e.stack : undefined
+      });
+      throw {codigo:2,  modulo:'stellar', mensaje:JSON.stringify(e, Object.getOwnPropertyNames(e))};
     }
-
-    
   }
-
-
 
   //------------------------------------------------------------------------------------------------------------------
 
