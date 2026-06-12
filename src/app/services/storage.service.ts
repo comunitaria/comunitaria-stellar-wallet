@@ -139,10 +139,14 @@ export class StorageService {
     return false;
   }
   public activarUsuario(login:string):boolean {
+    console.log('🔍 [STORAGE] Activando usuario:', login);
+    console.log('📊 [STORAGE] Usuarios disponibles:', JSON.stringify(this.usuarios?.map(u => ({ login: u.login, actual: u.actual }))));
+    
     var estaba:boolean=false;
     this.hayUsuario=false;
     for(var u in this.usuarios){
       if (this.usuarios[u].login==login){
+        console.log('✅ [STORAGE] Usuario encontrado en posición:', u);
         estaba=true;
         this.hayUsuario=true;
         this.usuarios[u].actual=true;
@@ -152,9 +156,18 @@ export class StorageService {
         this.usuarios[u].actual=false;
       }
     }
-    this.archivaUsuarios();
-    return estaba;
     
+    console.log('💾 [STORAGE] Archivando usuarios después de activación');
+    this.archivaUsuarios();
+    
+    console.log('📈 [STORAGE] Estado final activación:', JSON.stringify({
+      usuarioEncontrado: estaba,
+      hayUsuario: this.hayUsuario,
+      usuarioActual: this.usuarioActual,
+      loginBuscado: login
+    }));
+    
+    return estaba;
   }
   private actualizaPropiedad(objetoDe:any, objetoA:any, propiedad:any):boolean{
     let cambiado=false;
