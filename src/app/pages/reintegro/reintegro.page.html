@@ -13,4 +13,19 @@
             Transferir a distribuidora
         </ion-button>
     </ion-card>
+
+    <ion-card class="ion-padding" *ngIf="esComercio">
+        <ion-item lines="none"><h3>Saldo para empleados</h3></ion-item>
+        <ion-text color="medium">
+            <p class="ion-padding-horizontal">Generá un enlace de <b>solo consulta</b> para que tus dependientes vean el saldo sin poder mover fondos.</p>
+        </ion-text>
+        <ion-button class="ion-margin" expand="block" shape="round" fill="outline" (click)="compartirSaldo()" [disabled]="cargandoLink">
+            {{ cargandoLink ? 'Generando...' : 'Generar enlace de consulta' }}
+        </ion-button>
+        <div *ngIf="linkSaldo" class="ion-padding-horizontal">
+            <ion-text color="dark"><p style="word-break:break-all;font-size:.8rem">{{ linkSaldo }}</p></ion-text>
+            <ion-button size="small" fill="clear" (click)="copiarLink()">Copiar</ion-button>
+            <ion-button size="small" fill="clear" (click)="abrirLink()">Abrir</ion-button>
+        </div>
+    </ion-card>
 </ion-content>
