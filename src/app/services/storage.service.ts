@@ -113,7 +113,7 @@ export class StorageService {
   }
   public async archivaUsuarios():Promise<boolean>{
     if (this.usuarios){
-      await this._storage?.set("usuarios", this.usuarios.filter((u:Usuario)=>{return u.monedero&&u.monedero.cuenta&&u.monedero.cuenta.privada}));
+      await this._storage?.set("usuarios", this.usuarios.filter((u:Usuario)=>{return u.monedero&&u.monedero.cuenta&&(u.monedero.cuenta.publica||u.monedero.cuenta.privada)}));
       return true;
     }
     return false;

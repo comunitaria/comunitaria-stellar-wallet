@@ -118,39 +118,18 @@ export class ReintegroPage  {
     if (this.sinSaldo) return;
     if (this.importeTransferencia==0) return;
     this.showLoading();
-      try {
-          const nombreUsuario = this.estado.usuario?.nombre || 'Usuario';
-          const mensajeReintegro = `Reintegro de ${nombreUsuario}`;
-          
-          console.log('🔄 [REINTEGRO] Iniciando transferencia:', {
-            destino: this.estado.usuario.monedero.distribuidora,
-            importe: this.importeTransferencia,
-            mensaje: mensajeReintegro
-          });
-          
-          this.stellar.TransferirCripto(this.estado.usuario.monedero.distribuidora,this.importeTransferencia, mensajeReintegro);
-
-          setTimeout(() => {
-            this.mensaje = 'Transferencia realizada';
-            this.refrescarSaldo();
-            this.loadingCtrl.dismiss();
-
-          }, 10000);
-
-
-
-        } catch (error) {
-          this.mensaje = 'Error realizando transferencia';
-          console.log('ha petao', error);
-          setTimeout(() => {
-            this.loadingCtrl.dismiss();
-          }, 3000);
-
-        }
-      
-
-
+    try {
+      // El servidor firma el canje (comercio → distribuidora) con la clave custodiada.
+      await this.comunitaria.canjear(this.importeTransferencia);
+      this.mensaje = 'Transferencia realizada';
+      this.refrescarSaldo();
+      this.loadingCtrl.dismiss();
+    } catch (error:any) {
+      this.mensaje = error?.mensaje || 'Error realizando transferencia';
+      console.log('ha petao', error);
+      this.loadingCtrl.dismiss();
     }
+  }
 
     
 

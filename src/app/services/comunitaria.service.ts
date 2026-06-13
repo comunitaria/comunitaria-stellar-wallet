@@ -297,7 +297,7 @@ console.log('valor',valor );
                   nombreMoneda:miInfo.moneda.cripto,
                   emisora:miInfo.moneda.emisora,
                   distribuidora:miInfo.moneda.distribuidora,
-                  cuenta: (this.estado.usuario.monedero&&this.estado.usuario.monedero.cuenta&&this.estado.usuario.monedero.cuenta.privada)?JSON.parse(JSON.stringify(this.estado.usuario.monedero.cuenta)):{} as Cuenta};
+                  cuenta: (this.estado.usuario.monedero&&this.estado.usuario.monedero.cuenta&&(this.estado.usuario.monedero.cuenta.privada||this.estado.usuario.monedero.cuenta.publica))?JSON.parse(JSON.stringify(this.estado.usuario.monedero.cuenta)):{} as Cuenta};
           usuario.comercios=[];
           
           console.log('💰 [COMUNITARIA] Información de moneda procesada:', {
@@ -330,8 +330,10 @@ console.log('valor',valor );
           usuario.comercios=JSON.parse(JSON.stringify(miInfo.comercios));
           console.log('Ha leido tiendas');
           await this.estado.actualizaUsuarioYGrabaSiEso(usuario);
+          // Migra/crea el monedero custodiado si hace falta (legacy → adopción).
+          await this.asegurarMonederoCustodial();
         }
-        return true;    
+        return true;
       }
       catch(error:any){
         console.error('❌ [COMUNITARIA] Error en actualizaMisDatos:');
@@ -479,6 +481,102 @@ console.log('valor',valor );
         throw  error;
       else
         throw {codigo:90,  modulo:'comunitaria', mensaje:JSON.stringify(error, Object.getOwnPropertyNames(error))};
+    }
+  }
+
+  //-------------------------------------------------------------------------------------------------
+  // ===== CUSTODIA: el servidor genera/guarda la clave y firma. La app no firma. =====
+
+  // Crea o recupera el monedero custodiado del usuario. Si pasás 'secreto' (la
+  // clave local de un usuario legacy), el servidor la ADOPTA en su misma cuenta
+  // (migración sin rotar). Devuelve la cuenta { publica, estado, ... }.
+  async crearMonedero(secreto:string=''):Promise<Cuenta> {
+    //Codigos 100-109
+    await this.actualizaToken();
+    if (this.token==''){ throw {codigo:101, modulo:'comunitaria', mensaje:'No consigo token'}; }
+    let headers = new HttpHeaders()
+      .set('Authorization', 'Bearer ' + this.token)
+      .set('Content-Type', 'application/json')
+      .set('ngrok-skip-browser-warning', 'true');
+    try{
+      const r:any = await firstValueFrom(this.http.post<any>(SERVIDOR + "monedero", { secreto: secreto }, { headers: headers }));
+      if (r && r.cuenta){
+        this.estado.usuario.monedero.emisora=r.emisora||this.estado.usuario.monedero.emisora;
+        this.estado.usuario.monedero.distribuidora=r.distribuidora||this.estado.usuario.monedero.distribuidora;
+        this.estado.usuario.monedero.nombreMoneda=r.cripto||this.estado.usuario.monedero.nombreMoneda;
+        return r.cuenta as Cuenta;
+      }
+      throw {codigo:102, modulo:'comunitaria', mensaje:'No consigo monedero'};
+    }
+    catch(error:any){
+      if (error.modulo) throw error;
+      throw {codigo:100, modulo:'comunitaria', mensaje:JSON.stringify(error, Object.getOwnPropertyNames(error))};
+    }
+  }
+
+  // Pago a un comercio (el servidor firma con la clave custodiada del usuario).
+  async pagar(comercioId:any, cantidad:number):Promise<boolean> {
+    //Codigos 110-119
+    await this.actualizaToken();
+    if (this.token==''){ throw {codigo:111, modulo:'comunitaria', mensaje:'No consigo token'}; }
+    let headers = new HttpHeaders()
+      .set('Authorization', 'Bearer ' + this.token)
+      .set('Content-Type', 'application/json')
+      .set('ngrok-skip-browser-warning', 'true');
+    try{
+      const r:any = await firstValueFrom(this.http.post<any>(SERVIDOR + "pagar", { comercio: comercioId, cantidad: cantidad }, { headers: headers }));
+      return r && r.tipo==='exito';
+    }
+    catch(error:any){
+      const msg = error?.error?.mensaje || error?.mensaje || 'Pago rechazado';
+      throw {codigo:110, modulo:'comunitaria', mensaje: msg};
+    }
+  }
+
+  // Canje: el comercio transfiere a la distribuidora (firma server-side).
+  async canjear(cantidad:number):Promise<boolean> {
+    //Codigos 120-129
+    await this.actualizaToken();
+    if (this.token==''){ throw {codigo:121, modulo:'comunitaria', mensaje:'No consigo token'}; }
+    let headers = new HttpHeaders()
+      .set('Authorization', 'Bearer ' + this.token)
+      .set('Content-Type', 'application/json')
+      .set('ngrok-skip-browser-warning', 'true');
+    try{
+      const r:any = await firstValueFrom(this.http.post<any>(SERVIDOR + "canjear", { cantidad: cantidad }, { headers: headers }));
+      return r && r.tipo==='exito';
+    }
+    catch(error:any){
+      const msg = error?.error?.mensaje || error?.mensaje || 'Canje rechazado';
+      throw {codigo:120, modulo:'comunitaria', mensaje: msg};
+    }
+  }
+
+  // Asegura que el usuario tenga monedero CUSTODIADO. Idempotente:
+  // - ya custodial (tiene pública, no privada) → no hace nada.
+  // - legacy (tiene privada local) → la adopta en el servidor y borra la local.
+  // - sin cuenta → la crea en el servidor.
+  async asegurarMonederoCustodial():Promise<void> {
+    //Codigos 130-139
+    if (!this.estado.hayUsuario) return;
+    const cuenta = this.estado.usuario.monedero?.cuenta;
+    if (cuenta && cuenta.publica && !cuenta.privada) return; // ya custodial
+    const secretoLocal = cuenta?.privada || '';
+    try{
+      const nueva = await this.crearMonedero(secretoLocal);
+      if (nueva && nueva.publica){
+        this.estado.usuario.monedero.cuenta = {
+          publica: nueva.publica,
+          estado: nueva.estado,
+          balanceCripto: nueva.balanceCripto,
+          balanceXLM: nueva.balanceXLM,
+          nivelDeCarga: nueva.nivelDeCarga
+        } as Cuenta; // sin privada: la custodia la tiene el servidor
+        await this.estado.archivaUsuarios();
+      }
+    }
+    catch(error){
+      console.error('No se pudo asegurar el monedero custodiado', error);
     }
   }
 

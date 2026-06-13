@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { LoadingController, NavController } from '@ionic/angular';
 import { StorageService } from 'src/app/services/storage.service';
+import { ComunitariaService } from 'src/app/services/comunitaria.service';
 
 
 
@@ -25,7 +26,8 @@ export class LoginPage  {
   
   constructor(
     private estado: StorageService,
-    private navCtrl: NavController
+    private navCtrl: NavController,
+    private comunitaria: ComunitariaService
   ) { }
 
 
@@ -56,11 +58,8 @@ export class LoginPage  {
           
         } else {
           console.log("✅ [LOGIN] Usuario existe, navegando a tiendas:", this.usuario.nombre);
-          console.log('📊 [LOGIN] Datos del usuario existente:', JSON.stringify({
-            login: this.estado.usuario.login,
-            clase: this.estado.usuario.clase,
-            monedero: this.estado.usuario.monedero?.cuenta?.estado
-          }));
+          // Refresca datos y asegura el monedero custodiado (migra legacy si hace falta).
+          try { await this.comunitaria.actualizaMisDatos(true); } catch(e){ console.warn('No se pudo refrescar al entrar', e); }
           this.navCtrl.navigateForward('/main/tiendas');
         }
       } else {

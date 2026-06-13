@@ -1,8 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NavController } from '@ionic/angular';
-import { StellarService } from 'src/app/services/stellar.service';
 import { StorageService } from 'src/app/services/storage.service';
+import { ComunitariaService } from 'src/app/services/comunitaria.service';
 
 @Component({
   selector: 'app-transfiriendo',
@@ -17,11 +17,10 @@ export class TransfiriendoPage implements OnInit {
   public cantidadILLA:string='';
   public error:boolean=false;
   constructor(
-    private stellar: StellarService,
+    private comunitaria: ComunitariaService,
     public estado: StorageService,
     private route: ActivatedRoute,
     private navCtrl: NavController,
-   
   ) { }
 
   ngOnInit() {
@@ -41,19 +40,13 @@ export class TransfiriendoPage implements OnInit {
   }
   async realizaPago(){
     try {
-      await this.stellar.TransferirCripto(this.cuenta, parseFloat(this.cantidad),'Compra en '+this.estado.comercios[this.comercio].nombre);
-        setTimeout(() => {
-          this.listo=true;
-        }, 5000);
+      // El servidor firma el pago con la clave custodiada del usuario.
+      await this.comunitaria.pagar(this.comercio, parseFloat(this.cantidad));
+      this.listo=true;
     } catch (error) {
       console.log('ha petao', error);
       this.error=true;
-      setTimeout(() => {
-      }, 3000);
-
     }
-
-
   }
   salir(){
     this.navCtrl.navigateForward('/main/tiendas');
