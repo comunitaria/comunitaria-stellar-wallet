@@ -60,7 +60,7 @@ export class LoginPage  {
           console.log("✅ [LOGIN] Usuario existe, navegando a tiendas:", this.usuario.nombre);
           // Refresca datos y asegura el monedero custodiado (migra legacy si hace falta).
           try { await this.comunitaria.actualizaMisDatos(true); } catch(e){ console.warn('No se pudo refrescar al entrar', e); }
-          this.navCtrl.navigateForward('/main/tiendas');
+          this.navCtrl.navigateForward('/main/test');
         }
       } else {
         console.warn('⚠️ [LOGIN] Nombre de usuario vacío');

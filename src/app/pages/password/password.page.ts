@@ -58,7 +58,7 @@ export class PasswordPage {
       setTimeout(()=>{
         this.paso=6;
         setTimeout(()=>{
-          this.navCtrl.navigateForward('/main/tiendas');
+          this.navCtrl.navigateForward('/main/test');
         },3000);
       },2000);
 
