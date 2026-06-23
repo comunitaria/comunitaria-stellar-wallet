@@ -6,7 +6,7 @@ import { MainPage } from './main.page';
 const routes: Routes = [
   {
     path: '',
-    redirectTo: '/main/tiendas',
+    redirectTo: '/main/test',
     pathMatch: 'full'
   },
   {
