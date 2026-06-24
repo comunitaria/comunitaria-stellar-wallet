@@ -582,4 +582,27 @@ console.log('valor',valor );
 
   //-------------------------------------------------------------------------------------------------
 
+  // Resuelve claves públicas (con G) al nombre de su titular (beneficiario/comercio/ONG).
+  // Devuelve un mapa { clave: nombre }.
+  async nombres(claves:string[]):Promise<{[clave:string]:string}> {
+    //Codigos 140-149
+    if (!claves || claves.length===0) return {};
+    await this.actualizaToken();
+    if (this.token==''){ throw {codigo:141, modulo:'comunitaria', mensaje:'No consigo token'}; }
+    let headers = new HttpHeaders()
+      .set('Authorization', 'Bearer ' + this.token)
+      .set('Content-Type', 'application/json')
+      .set('ngrok-skip-browser-warning', 'true');
+    try{
+      const r:any = await firstValueFrom(this.http.post<any>(SERVIDOR + "nombres", { claves: claves }, { headers: headers }));
+      return r || {};
+    }
+    catch(error:any){
+      if (error.modulo) throw error;
+      throw {codigo:140, modulo:'comunitaria', mensaje:JSON.stringify(error, Object.getOwnPropertyNames(error))};
+    }
+  }
+
+  //-------------------------------------------------------------------------------------------------
+
 }
