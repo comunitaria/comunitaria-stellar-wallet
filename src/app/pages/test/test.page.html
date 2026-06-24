@@ -23,7 +23,10 @@
             </ion-item>
             <ion-item *ngFor="let transaccion of transacciones; let i = index; " >
                 <ion-col *ngIf="!transaccion.reciente">{{transaccion.momento.toLocaleString()}}</ion-col>
-                <ion-col [style.font-size]="transaccion.reciente?'2rem':''">{{transaccion.concepto}}</ion-col>
+                <ion-col [style.font-size]="transaccion.reciente?'2rem':''">
+                    {{transaccion.concepto}}
+                    <div *ngIf="transaccion.nombre" style="font-size:.8rem;color:#666">{{transaccion.nombre}}</div>
+                </ion-col>
                 <ion-col class="ion-text-end"><ion-text  [style.font-size]="transaccion.reciente?'2rem':''" [color]="transaccion.pago?'primary':'success'" class="ILLA">{{transaccion.cantidad}}</ion-text></ion-col>
             </ion-item>
         </ion-list>

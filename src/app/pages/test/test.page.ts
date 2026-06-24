@@ -5,6 +5,7 @@ import { interval, Observable, Subscription } from 'rxjs';
 
 import { StellarService } from 'src/app/services/stellar.service';
 import { StorageService } from 'src/app/services/storage.service';
+import { ComunitariaService } from 'src/app/services/comunitaria.service';
 
 
 const MS_DESTACADO:number=30000;
@@ -22,12 +23,13 @@ export class TestPage  {
   mensaje = '';
 
   constructor(
-    private stellar: StellarService, 
-    public estado: StorageService, 
+    private stellar: StellarService,
+    public estado: StorageService,
     private loadingCtrl: LoadingController,
     public platform: Platform,
+    private comunitaria: ComunitariaService,
   ) {
-    
+
   }
 
   ionViewWillEnter() {
@@ -41,6 +43,7 @@ export class TestPage  {
         this.refrescarSaldo();
         NativeAudio.play({assetId:'pagoRecibido'});
         this.transacciones.unshift(this.elementoTransaccion(mensaje));
+        this.resolverNombres();
       }
     });
     this.refresco=interval(3000).subscribe(()=>{
@@ -99,7 +102,8 @@ export class TestPage  {
         pago: pago,
         cuentaDe: transaccion.from,
         cuentaA: transaccion.to,
-        concepto: otro
+        concepto: otro,
+        nombre: ''
     };
   }
   refrescaTransacciones(){
@@ -114,9 +118,28 @@ export class TestPage  {
             this.transacciones.push(this.elementoTransaccion(lista.records[r]));
           }
         }
-        if (hayReciente) this.refrescarSaldo(); 
+        if (hayReciente) this.refrescarSaldo();
+        this.resolverNombres();
       }
     });
+  }
+
+  // Resuelve el nombre de la contraparte de cada movimiento (originante si es
+  // recibido, destinatario si es enviado) vía el servidor, y lo asigna.
+  async resolverNombres(){
+    const claves = this.transacciones
+      .map((t:any)=> t.pago ? t.cuentaA : t.cuentaDe)
+      .filter((c:string)=> !!c);
+    if (!claves.length) return;
+    try {
+      const mapa = await this.comunitaria.nombres(claves);
+      for (const t of this.transacciones){
+        const clave = t.pago ? t.cuentaA : t.cuentaDe;
+        t.nombre = mapa[clave] || '';
+      }
+    } catch(e){
+      console.warn('No se pudieron resolver nombres', e);
+    }
   }
   //--------------------------------------------------------------------------------------------------
   //--------------------------------------------------------------------------------------------------
